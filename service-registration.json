@@ -1,0 +1,13 @@
+{
+  "vertical": "real8",
+  "services": [
+    {
+      "service_type": "real8:geo",
+      "telemetry_property": {
+        "slug": "geo",
+        "name": "Real8:Geo Telemetry"
+      },
+      "exposure": "internal"
+    }
+  ]
+}
