@@ -50,7 +50,7 @@ pub fn routes(router: axum::Router<AppState>) -> axum::Router<AppState> {
             get(handlers::building_tile).post(handlers::store_building_tile),
         )
         // Operator surface (SDUI, DESIGN.md §4)
-        .route("/v1/admin/ui/{page}", get(crate::admin_ui::get_admin_ui))
+        .route("/v1/admin/ui/{*page}", get(crate::admin_ui::get_admin_ui))
         .route("/v1/admin/overview", get(crate::admin_ui::admin_overview))
         .route("/v1/admin/places", get(crate::admin_ui::admin_places))
         .route(
@@ -59,11 +59,19 @@ pub fn routes(router: axum::Router<AppState>) -> axum::Router<AppState> {
         )
         .route(
             "/v1/admin/schools",
-            get(crate::admin_ui::admin_schools).post(crate::admin_ui::admin_seed_schools),
+            get(crate::admin_ui::admin_schools).post(crate::admin_ui::admin_upsert_school),
+        )
+        .route(
+            "/v1/admin/schools/seed",
+            post(crate::admin_ui::admin_seed_schools),
         )
         .route(
             "/v1/admin/malls",
-            get(crate::admin_ui::admin_malls).post(crate::admin_ui::admin_seed_malls),
+            get(crate::admin_ui::admin_malls).post(crate::admin_ui::admin_upsert_mall),
+        )
+        .route(
+            "/v1/admin/malls/seed",
+            post(crate::admin_ui::admin_seed_malls),
         )
         .route("/v1/admin/settings", get(crate::admin_ui::admin_settings))
 }

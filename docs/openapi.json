@@ -89,7 +89,41 @@
         "tags": [
           "admin-ui"
         ],
-        "summary": "`POST /v1/admin/malls` - apply the embedded mall list.",
+        "summary": "`POST /v1/admin/malls` - store one mall from the SDUI form.",
+        "description": "# Errors\nReturns `400` for a missing or invalid form field.",
+        "operationId": "admin_upsert_mall",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Redirect to malls"
+          },
+          "400": {
+            "description": "Invalid form input"
+          },
+          "403": {
+            "description": "Caller lacks real8:geo:places:write"
+          }
+        },
+        "security": [
+          {
+            "real8:geo:places:write": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/malls/seed": {
+      "post": {
+        "tags": [
+          "admin-ui"
+        ],
+        "summary": "`POST /v1/admin/malls/seed` - apply the embedded mall list.",
         "description": "Idempotent: a mall already stored is left untouched.",
         "operationId": "admin_seed_malls",
         "requestBody": {
@@ -187,7 +221,41 @@
         "tags": [
           "admin-ui"
         ],
-        "summary": "`POST /v1/admin/schools` - apply the embedded school list.",
+        "summary": "`POST /v1/admin/schools` - store one school from the SDUI form.",
+        "description": "# Errors\nReturns `400` for a missing or invalid form field.",
+        "operationId": "admin_upsert_school",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Redirect to schools"
+          },
+          "400": {
+            "description": "Invalid form input"
+          },
+          "403": {
+            "description": "Caller lacks real8:geo:places:write"
+          }
+        },
+        "security": [
+          {
+            "real8:geo:places:write": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/schools/seed": {
+      "post": {
+        "tags": [
+          "admin-ui"
+        ],
+        "summary": "`POST /v1/admin/schools/seed` - apply the embedded school list.",
         "description": "Idempotent: a school already stored is left untouched.",
         "operationId": "admin_seed_schools",
         "requestBody": {

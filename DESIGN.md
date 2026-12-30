@@ -61,7 +61,7 @@ Every table enables and forces row-level security on `env_id`; the handler sets 
 | `POST /v1/malls` | `real8:geo:places:write` | Upsert an operator mall row |
 | `GET /v1/building-tiles/{z}/{x}/{y}` | `real8:geo:places:read` | Cached building footprint tile |
 
-The operator surface (`/v1/admin/ui/{page}` and the admin data routes) reads the same schema. Emitted events:
+The operator surface (`/v1/admin/ui/{*page}` and the admin data routes) reads the same schema; the page path is a wildcard so a two-segment page (`addresses/new`) resolves. `POST /v1/admin/{schools,malls}` stores one form row and `POST /v1/admin/{schools,malls}/seed` applies the embedded profile. Emitted events:
 
 | Event | When |
 |---|---|

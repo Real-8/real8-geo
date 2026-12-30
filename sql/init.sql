@@ -9,6 +9,39 @@
 
 CREATE SCHEMA IF NOT EXISTS geo;
 
+-- cube + earthdistance power the nearby point queries (`/v1/schools`,
+-- `/v1/malls`). The bundled PostgreSQL image ships them; the guard keeps a
+-- plain image without contrib from failing the whole migration - the nearby
+-- reads then answer 422 with an explicit "extensions are required" message
+-- instead of a bare SQL error.
+--
+-- SCHEMA public is explicit on purpose: the migration connection's
+-- search_path starts at sys, so a bare CREATE EXTENSION lands the extension
+-- there - invisible to the service role whose search_path is `geo, public`,
+-- and every nearby query then fails as if the extension were missing.
+DO $$
+BEGIN
+    CREATE EXTENSION IF NOT EXISTS cube SCHEMA public;
+    CREATE EXTENSION IF NOT EXISTS earthdistance SCHEMA public;
+    -- A prior apply may have installed them under the migration connection's
+    -- first search_path schema (sys). Relocate so the service role, whose
+    -- search_path is `geo, public`, resolves ll_to_earth / earth_distance.
+    IF EXISTS (
+        SELECT 1 FROM pg_extension
+        WHERE extname = 'cube' AND extnamespace <> 'public'::regnamespace
+    ) THEN
+        ALTER EXTENSION cube SET SCHEMA public;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM pg_extension
+        WHERE extname = 'earthdistance' AND extnamespace <> 'public'::regnamespace
+    ) THEN
+        ALTER EXTENSION earthdistance SET SCHEMA public;
+    END IF;
+EXCEPTION WHEN OTHERS THEN
+    RAISE NOTICE 'cube/earthdistance unavailable - nearby queries disabled';
+END $$;
+
 CREATE TABLE IF NOT EXISTS geo.address_digests (
     env_id          UUID NOT NULL,
     digest          TEXT NOT NULL,
@@ -51,18 +84,21 @@ CREATE INDEX IF NOT EXISTS idx_geo_place_listings_listing
 
 ALTER TABLE geo.address_digests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geo.address_digests FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS geo_address_digests_tenant ON geo.address_digests;
 CREATE POLICY geo_address_digests_tenant ON geo.address_digests
     USING (sentin8_context_initialized() AND env_id = sentin8_current_env_id())
     WITH CHECK (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
 
 ALTER TABLE geo.places ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geo.places FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS geo_places_tenant ON geo.places;
 CREATE POLICY geo_places_tenant ON geo.places
     USING (sentin8_context_initialized() AND env_id = sentin8_current_env_id())
     WITH CHECK (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
 
 ALTER TABLE geo.place_listings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geo.place_listings FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS geo_place_listings_tenant ON geo.place_listings;
 CREATE POLICY geo_place_listings_tenant ON geo.place_listings
     USING (sentin8_context_initialized() AND env_id = sentin8_current_env_id())
     WITH CHECK (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
@@ -87,10 +123,13 @@ CREATE INDEX IF NOT EXISTS idx_geo_outbox_unrelayed
     ON geo.outbox (created_at) WHERE relayed = false;
 ALTER TABLE geo.outbox ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geo.outbox FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS geo_outbox_select ON geo.outbox;
 CREATE POLICY geo_outbox_select ON geo.outbox FOR SELECT
     USING (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
+DROP POLICY IF EXISTS geo_outbox_insert ON geo.outbox;
 CREATE POLICY geo_outbox_insert ON geo.outbox FOR INSERT
     WITH CHECK (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
+DROP POLICY IF EXISTS geo_outbox_update ON geo.outbox;
 CREATE POLICY geo_outbox_update ON geo.outbox FOR UPDATE
     USING (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
 
@@ -127,6 +166,7 @@ CREATE INDEX IF NOT EXISTS idx_geo_audit_journal_unpushed
     ON geo.audit_journal (created_at) WHERE pushed = false;
 ALTER TABLE geo.audit_journal ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geo.audit_journal FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS geo_audit_journal_dml ON geo.audit_journal;
 CREATE POLICY geo_audit_journal_dml ON geo.audit_journal
     USING (sentin8_context_initialized() AND env_id = sentin8_current_env_id())
     WITH CHECK (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
@@ -151,6 +191,7 @@ CREATE INDEX IF NOT EXISTS idx_geo_schools_location
     ON geo.schools (env_id, latitude, longitude);
 ALTER TABLE geo.schools ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geo.schools FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS geo_schools_tenant ON geo.schools;
 CREATE POLICY geo_schools_tenant ON geo.schools
     USING (sentin8_context_initialized() AND env_id = sentin8_current_env_id())
     WITH CHECK (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
@@ -170,6 +211,7 @@ CREATE INDEX IF NOT EXISTS idx_geo_malls_location
     ON geo.malls (env_id, latitude, longitude);
 ALTER TABLE geo.malls ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geo.malls FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS geo_malls_tenant ON geo.malls;
 CREATE POLICY geo_malls_tenant ON geo.malls
     USING (sentin8_context_initialized() AND env_id = sentin8_current_env_id())
     WITH CHECK (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
@@ -186,6 +228,7 @@ CREATE TABLE IF NOT EXISTS geo.building_tiles (
 );
 ALTER TABLE geo.building_tiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE geo.building_tiles FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS geo_building_tiles_tenant ON geo.building_tiles;
 CREATE POLICY geo_building_tiles_tenant ON geo.building_tiles
     USING (sentin8_context_initialized() AND env_id = sentin8_current_env_id())
     WITH CHECK (sentin8_context_initialized() AND env_id = sentin8_current_env_id());

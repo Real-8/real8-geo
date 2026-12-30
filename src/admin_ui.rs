@@ -700,12 +700,58 @@ pub async fn admin_schools(
     Ok(Json(serde_json::Value::Array(out)))
 }
 
-/// `POST /v1/admin/schools` - apply the embedded school list.
+/// `POST /v1/admin/schools` - store one school from the SDUI form.
+///
+/// # Errors
+/// Returns `400` for a missing or invalid form field.
+#[utoipa::path(
+    post,
+    path = "/v1/admin/schools",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "Redirect to schools"),
+        (status = 400, description = "Invalid form input"),
+        (status = 403, description = "Caller lacks real8:geo:places:write")
+    ),
+    security(("real8:geo:places:write" = [])),
+    tag = "admin-ui"
+)]
+pub async fn admin_upsert_school(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<serde_json::Value>,
+) -> Result<Json<AdminUiResponse>, (StatusCode, String)> {
+    let _ = authorize_any(&state, &headers, &["real8:geo:places:write"]).await?;
+    let code = body["code"]
+        .as_i64()
+        .or_else(|| body["code"].as_str().and_then(|s| s.trim().parse::<i64>().ok()))
+        .ok_or_else(|| (StatusCode::BAD_REQUEST, "code is required".to_string()))?;
+    let code = i32::try_from(code)
+        .map_err(|_| (StatusCode::BAD_REQUEST, "code is out of range".to_string()))?;
+    let request = crate::handlers::SchoolBody {
+        code,
+        name: text_value(&body["name"])
+            .ok_or_else(|| (StatusCode::BAD_REQUEST, "name is required".to_string()))?,
+        level: text_value(&body["level"]),
+        language: text_value(&body["language"]),
+        grade: text_value(&body["grade"]),
+        school_type: text_value(&body["school_type"]),
+        rating: text_value(&body["rating"]),
+        latitude: float_value(&body["latitude"])
+            .ok_or_else(|| (StatusCode::BAD_REQUEST, "latitude is required".to_string()))?,
+        longitude: float_value(&body["longitude"])
+            .ok_or_else(|| (StatusCode::BAD_REQUEST, "longitude is required".to_string()))?,
+    };
+    let _ = crate::handlers::upsert_school(State(state), headers, Json(request)).await?;
+    Ok(Json(AdminUiResponse::redirect("schools")))
+}
+
+/// `POST /v1/admin/schools/seed` - apply the embedded school list.
 ///
 /// Idempotent: a school already stored is left untouched.
 #[utoipa::path(
     post,
-    path = "/v1/admin/schools",
+    path = "/v1/admin/schools/seed",
     request_body = serde_json::Value,
     responses(
         (status = 200, description = "Redirect to schools"),
@@ -801,12 +847,51 @@ pub async fn admin_malls(
     Ok(Json(serde_json::Value::Array(out)))
 }
 
-/// `POST /v1/admin/malls` - apply the embedded mall list.
+/// `POST /v1/admin/malls` - store one mall from the SDUI form.
+///
+/// # Errors
+/// Returns `400` for a missing or invalid form field.
+#[utoipa::path(
+    post,
+    path = "/v1/admin/malls",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "Redirect to malls"),
+        (status = 400, description = "Invalid form input"),
+        (status = 403, description = "Caller lacks real8:geo:places:write")
+    ),
+    security(("real8:geo:places:write" = [])),
+    tag = "admin-ui"
+)]
+pub async fn admin_upsert_mall(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<serde_json::Value>,
+) -> Result<Json<AdminUiResponse>, (StatusCode, String)> {
+    let _ = authorize_any(&state, &headers, &["real8:geo:places:write"]).await?;
+    let request = crate::handlers::MallBody {
+        name: text_value(&body["name"])
+            .ok_or_else(|| (StatusCode::BAD_REQUEST, "name is required".to_string()))?,
+        address: text_value(&body["address"]),
+        stores: body["stores"]
+            .as_i64()
+            .or_else(|| body["stores"].as_str().and_then(|s| s.trim().parse::<i64>().ok()))
+            .map(|v| v as i32),
+        latitude: float_value(&body["latitude"])
+            .ok_or_else(|| (StatusCode::BAD_REQUEST, "latitude is required".to_string()))?,
+        longitude: float_value(&body["longitude"])
+            .ok_or_else(|| (StatusCode::BAD_REQUEST, "longitude is required".to_string()))?,
+    };
+    let _ = crate::handlers::upsert_mall(State(state), headers, Json(request)).await?;
+    Ok(Json(AdminUiResponse::redirect("malls")))
+}
+
+/// `POST /v1/admin/malls/seed` - apply the embedded mall list.
 ///
 /// Idempotent: a mall already stored is left untouched.
 #[utoipa::path(
     post,
-    path = "/v1/admin/malls",
+    path = "/v1/admin/malls/seed",
     request_body = serde_json::Value,
     responses(
         (status = 200, description = "Redirect to malls"),
